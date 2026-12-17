@@ -54,8 +54,8 @@ const SR=16000;
 function cargar(){return cargando||=cargar1().catch(e=>{cargando=null;throw e})}
 async function cargar1(){if(asr)return asr;$('#carga').hidden=false;
  const {pipeline,env}=await import(`https://cdn.jsdelivr.net/npm/@huggingface/transformers@${V}`);env.allowLocalModels=false;
- const gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null));const tam={};
- asr=await pipeline('automatic-speech-recognition',MODELO,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',
+ const ad=navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null);const gpu=!!ad;const f16=!!ad?.features?.has('shader-f16');const tam={};
+ asr=await pipeline('automatic-speech-recognition',MODELO,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:f16?'fp16':'fp32',decoder_model_merged:'q4'}:'q8',
   progress_callback:p=>{if(p.status==='progress'&&p.total){tam[p.file]=[p.loaded,p.total];const L=Object.values(tam).reduce((a,[l])=>a+l,0),T=Object.values(tam).reduce((a,[,t])=>a+t,0);$('#pb').style.width=(L/T*100|0)+'%';$('#cargaTx').textContent=`Descargando el reconocedor (solo la primera vez): ${L/1e6|0} de ${T/1e6|0} MB`}}});
  $('#carga').hidden=true;return asr}
 function remuestrear(x,de){if(de===SR)return x;const r=de/SR,n=Math.floor(x.length/r),o=new Float32Array(n);for(let i=0;i<n;i++)o[i]=x[Math.floor(i*r)];return o}
