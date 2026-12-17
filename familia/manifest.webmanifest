@@ -1,0 +1,2 @@
+{ "name": "Familia", "short_name": "Familia", "lang": "es", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f3f5f7", "theme_color": "#1f5fa8", "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }] }
