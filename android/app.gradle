@@ -1,0 +1,59 @@
+plugins { id 'com.android.application' }
+
+def WEB = 'https://ibanezgarcia60-source.github.io/proyecto-encefalitis/'
+// Sin la clave de la familia, el instalador es de PRUEBAS y así se ve en el nombre del icono.
+def DEFINITIVA = System.getenv('KEYSTORE_FILE') != null
+def SUFIJO = DEFINITIVA ? '' : ' (pruebas)'
+
+android {
+  namespace 'es.familiawillems.apps'
+  compileSdk 34
+  defaultConfig {
+    minSdk 24
+    targetSdk 34
+    versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+    versionName DEFINITIVA ? '1.0' : '1.0-pruebas'
+  }
+  flavorDimensions 'app'
+  productFlavors {
+    // App de ella: sin contraseñas; incluye recibir audios desde WhatsApp («Compartir»).
+    personal {
+      dimension 'app'
+      applicationId 'es.familiawillems.miapp'
+      resValue 'string', 'app_name', 'Mi app' + SUFIJO
+      manifestPlaceholders = [url: WEB, ruta: '/proyecto-encefalitis/']
+    }
+    // App de la familia.
+    familia {
+      dimension 'app'
+      applicationId 'es.familiawillems.familia'
+      resValue 'string', 'app_name', 'Familia' + SUFIJO
+      manifestPlaceholders = [url: WEB + 'familia/', ruta: '/proyecto-encefalitis/familia/']
+    }
+  }
+  signingConfigs {
+    // Firma: si existen los secretos de GitHub ANDROID_KEYSTORE_* se usa la clave de la familia; si no, una de prueba.
+    release {
+      def ks = System.getenv('KEYSTORE_FILE')
+      if (ks) {
+        storeFile file(ks)
+        storePassword System.getenv('KEYSTORE_PASSWORD')
+        keyAlias System.getenv('KEY_ALIAS') ?: 'familia'
+        keyPassword System.getenv('KEYSTORE_PASSWORD')
+      }
+    }
+  }
+  buildTypes {
+    release {
+      minifyEnabled false
+      signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+    }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+
+dependencies {
+  implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
+
+android.lint { checkReleaseBuilds false; abortOnError false }
