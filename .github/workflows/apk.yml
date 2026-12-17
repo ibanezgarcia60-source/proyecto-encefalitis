@@ -15,18 +15,19 @@ jobs:
       KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: '17' }
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - name: Preparar el proyecto
         run: |
           set -e
+          # El SDK de Android ya viene instalado en el ordenador de GitHub (ANDROID_HOME).
+          echo "sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" > android/local.properties
           P=build-android; rm -rf $P
           mkdir -p $P/app/src/main/res/values $P/app/src/personal/res/mipmap-xxxhdpi $P/app/src/familia/res/mipmap-xxxhdpi
-          cp android/settings.gradle android/build.gradle android/gradle.properties $P/
+          cp android/settings.gradle android/build.gradle android/gradle.properties android/local.properties $P/
           cp android/app.gradle $P/app/build.gradle
           cp android/AndroidManifest.xml $P/app/src/main/
           cp android/valores.xml $P/app/src/main/res/values/
@@ -35,8 +36,8 @@ jobs:
       - name: Clave de firma de la familia (si está puesta)
         if: env.KS != ''
         run: |
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/familia.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/familia.jks" >> "$GITHUB_ENV"
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/familia.p12"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/familia.p12" >> "$GITHUB_ENV"
       - name: Compilar
         working-directory: build-android
         run: VERSION_CODE=${{ github.run_number }} gradle assembleRelease --no-daemon --stacktrace
