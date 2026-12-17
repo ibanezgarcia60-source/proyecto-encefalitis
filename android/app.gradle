@@ -37,6 +37,7 @@ android {
       def ks = System.getenv('KEYSTORE_FILE')
       if (ks) {
         storeFile file(ks)
+        storeType 'pkcs12'
         storePassword System.getenv('KEYSTORE_PASSWORD')
         keyAlias System.getenv('KEY_ALIAS') ?: 'familia'
         keyPassword System.getenv('KEYSTORE_PASSWORD')
