@@ -2,6 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#b23a6b">
 <title>Entender un audio</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icono-192.png"><link rel="apple-touch-icon" href="icono-192.png">
 <style>
 :root{color-scheme:light dark;--acc:light-dark(#b23a6b,#f08ab4);--acc-ink:light-dark(#fff,#1a1016);--soft:light-dark(#f6f2f3,#1e1b20);--bg:light-dark(#fffdfc,#141215);--ink:light-dark(#1d1719,#f3eef1);--mute:light-dark(#6c6166,#a99fa6);--line:light-dark(#e8e1e4,#2e2a31);--warn:light-dark(#8a5a00,#f0c060);--warn-soft:light-dark(#fff3d6,#3a2e10);--ai:light-dark(#4b5bd6,#a9b4ff);--ai-soft:light-dark(#eef0ff,#22253f)}
 *{box-sizing:border-box}
@@ -91,18 +92,23 @@ async function cargar(){if(asr)return asr;const {pipeline,env}=await import(`htt
  const gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null));const tam={};
  asr=await pipeline('automatic-speech-recognition',MODELO,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',
   progress_callback:p=>{if(p.status==='progress'&&p.total){tam[p.file]=[p.loaded,p.total];const L=Object.values(tam).reduce((a,[l])=>a+l,0),T=Object.values(tam).reduce((a,[,t])=>a+t,0);$('#pb').style.width=(L/T*100).toFixed(0)+'%';$('#estado').textContent=`Descargando el reconocedor… ${(L/1e6).toFixed(0)} de ${(T/1e6).toFixed(0)} MB`}}});
- asr.motor=gpu?'tarjeta gráfica':'procesador';return asr}
+ asr.motor=gpu?'la tarjeta gráfica':'el procesador';return asr}
 async function decodificar(file){const buf=await file.arrayBuffer();const ctx=new AudioContext();const a=await ctx.decodeAudioData(buf);ctx.close();
  const off=new OfflineAudioContext(1,Math.ceil(a.duration*16000),16000);const s=off.createBufferSource();s.buffer=a;s.connect(off.destination);s.start();const r=await off.startRendering();return [r.getChannelData(0),a.duration]}
-$('#f').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+async function procesar(file){if(!file)return;
  au.src=URL.createObjectURL(file);au.preservesPitch=true;$('#res').hidden=true;$('#carga').hidden=false;$('#pb').style.width='0';$('#estado').textContent='Preparando…';
  try{const [pcm,dur]=await decodificar(file);const a=await cargar();$('#estado').textContent='Escuchando el audio…';$('#pb').style.width='100%';$('#nota').hidden=true;
   const t0=performance.now();const r=await a(pcm,{language:'spanish',task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
   F=frases(r.chunks||[],dur);
   $('#frases').innerHTML=F.map((f,i)=>`<div class="ph ${f.dudosa?'dud':''}"><p>${esc(f.texto)}${f.dudosa?' <small>(no se entiende bien)</small>':''}</p><button class="btn" data-i="${i}" aria-label="Otra vez: ${esc(f.texto)}">Otra vez</button></div>`).join('')||'<p>No se ha reconocido voz en este audio.</p>';
-  $('#txt').textContent=r.text.trim();$('#info').textContent=`Reconocido en ${((performance.now()-t0)/1000).toFixed(1)} s con el ${a.motor} de este dispositivo.`;
+  $('#txt').textContent=r.text.trim();$('#info').textContent=`Reconocido en ${((performance.now()-t0)/1000).toFixed(1)} s con ${a.motor} de este dispositivo.`;
   $('#carga').hidden=true;$('#res').hidden=false;window.__frases=F;
- }catch(x){$('#estado').textContent='No se ha podido entender el audio: '+x.message;window.__error=String(x)}};
+ }catch(x){$('#estado').textContent='No se ha podido entender el audio: '+x.message;window.__error=String(x)}}
+$('#f').onchange=e=>procesar(e.target.files[0]);
+// Audio recibido desde «Compartir» (WhatsApp u otra app): está guardado solo en este dispositivo.
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(new URLSearchParams(location.search).has('compartido')){(async()=>{try{const c=await caches.open('compartido-v1');const r=await c.match('./ultimo-audio');
+ if(r){const b=await r.blob();await c.delete('./ultimo-audio');history.replaceState(null,'',location.pathname);procesar(new File([b],decodeURIComponent(r.headers.get('X-Nombre')||'audio'),{type:b.type}))}}catch(e){}})()}
 $('#frases').onclick=e=>{const b=e.target.closest('[data-i]');if(b){const f=F[+b.dataset.i];tocar(Math.max(0,f.inicio-0.15),f.fin+0.15)}};
 </script>
 </body></html>
