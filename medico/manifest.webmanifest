@@ -1,0 +1,2 @@
+{ "name": "Portal médico · Ärztliches Portal", "short_name": "Portal", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f4f6f8", "theme_color": "#1d4f6e", "icons": [{ "src": "icono.svg", "sizes": "any", "type": "image/svg+xml" }] }
