@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instalar en Android</title>
+<style>
+:root{--f:#fffdfc;--t:#1d1719;--s:#6c6166;--a:#b8467a;--c:#fff;--b:#e8e1e4}
+@media (prefers-color-scheme:dark){:root{--f:#141215;--t:#f3eef1;--s:#b3a9b0;--a:#f2a7c3;--c:#1e1b20;--b:#2e2a31}}
+body{margin:0;background:var(--f);color:var(--t);font:18px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px}
+h1{font-size:1.6rem}
+.tarjeta{background:var(--c);border:1px solid var(--b);border-radius:20px;padding:16px 18px;margin:14px 0}
+a.boton{display:inline-block;background:var(--a);color:var(--f);text-decoration:none;font-weight:700;padding:14px 20px;border-radius:28px;margin-top:6px}
+small,.nota{color:var(--s)}
+ol{padding-left:1.2em}
+code{word-break:break-all;font-size:.75rem}
+</style>
+</head>
+<body><main>
+<h1>Instalar en un móvil Android</h1>
+<p id="aviso" class="tarjeta" hidden><b>Versión de pruebas.</b> Está firmada con una clave de prueba y solo debe usarse con datos inventados. La versión definitiva saldrá cuando la familia cree su propia clave (ver «Firma»).</p>
+<div class="tarjeta">
+  <h2>Mi app <small>(la de ella)</small></h2>
+  <a class="boton" id="d-personal" href="#">Preparando…</a>
+</div>
+<div class="tarjeta">
+  <h2>Familia</h2>
+  <a class="boton" id="d-familia" href="#">Preparando…</a>
+</div>
+<div class="tarjeta">
+  <h2>Cómo se instala</h2>
+  <ol>
+    <li>Pulsa «Descargar» en el móvil Android.</li>
+    <li>Abre el archivo descargado.</li>
+    <li>Si el móvil pregunta, permite «Instalar aplicaciones de esta fuente» solo para Chrome, y después vuelve a desactivarlo.</li>
+    <li>La app se abre a pantalla completa. Necesita tener Chrome instalado y actualizado.</li>
+  </ol>
+  <p class="nota">También se puede instalar sin descargar nada: abre la app en Chrome y elige «Añadir a pantalla de inicio».</p>
+</div>
+<p class="nota">Compilado gratis en GitHub a partir del código público del proyecto. Huella SHA-256: <code id="h">…</code> <span id="f"></span></p>
+<script>
+fetch('lista.txt').then(r=>r.ok?r.text():'').then(t=>{
+  const l=t.split(/\s+/).filter(Boolean);
+  for(const [id,base,nom] of [['d-personal','mi-app','Mi app'],['d-familia','familia','Familia']]){
+    const f=l.find(x=>x.startsWith(base)); const a=document.getElementById(id);
+    if(f){a.href=f;a.setAttribute('download',f);a.textContent='Descargar '+nom+(f.includes('pruebas')?' (pruebas)':'');}
+    else a.textContent='Aún no disponible';
+  }
+  if(l.some(x=>x.includes('pruebas'))) document.getElementById('aviso').hidden=false;
+}).catch(()=>{});
+fetch('sha256.txt').then(r=>r.ok?r.text():'').then(t=>{document.getElementById('h').textContent=t||'pendiente de la primera compilación'}).catch(()=>{});
+fetch('fecha.txt').then(r=>r.ok?r.text():'').then(t=>{if(t)document.getElementById('f').textContent='· '+t}).catch(()=>{});
+</script>
+</main></body></html>
