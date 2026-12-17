@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#b23a6b">
+<title>Leer con la cámara</title>
+<style>
+:root{color-scheme:light dark;--acc:light-dark(#b23a6b,#f08ab4);--acc-ink:light-dark(#fff,#1a1016);--soft:light-dark(#f6f2f3,#1e1b20);--bg:light-dark(#fffdfc,#141215);--ink:light-dark(#1d1719,#f3eef1);--mute:light-dark(#6c6166,#a99fa6);--line:light-dark(#e8e1e4,#2e2a31);--warn:light-dark(#8a5a00,#f0c060);--warn-soft:light-dark(#fff3d6,#3a2e10);--t:1.2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:620px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 40px}
+h1{font-size:26px;margin:4px 0}.sub{color:var(--mute);margin:0 0 14px}
+button,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 16px;border-radius:16px;border:1px solid var(--line);background:var(--soft);font-weight:700;cursor:pointer}
+.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.ancho{display:flex;width:100%;min-height:64px;font-size:1.05em}
+.btn:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.foto{border-radius:20px;overflow:hidden;background:var(--soft);margin:12px 0;max-height:40vh;display:grid;place-items:center}
+.foto img{width:100%;max-height:40vh;object-fit:contain}
+.card{border:1px solid var(--line);border-radius:20px;padding:14px;margin:12px 0}
+.card h2{font-size:.8em;color:var(--mute);margin:0 0 8px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px;border-radius:12px;font-size:calc(1em*var(--t))}
+.fr+.fr{border-top:1px solid var(--line)}
+.fr.on{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.fr.dud p{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:0 4px}
+.fr p{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.bar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.note{font-size:.8em;color:var(--mute)}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Leer con la cámara</h1>
+<p class="sub">Haz una foto a un cartel, un papel o una etiqueta y te leo lo que pone. Todo se hace en este dispositivo.</p>
+<label class="btn pri ancho">Hacer una foto<input type="file" id="f" accept="image/*" capture="environment" hidden></label>
+<label class="btn ancho" style="margin-top:8px">Elegir una foto de la galería<input type="file" id="g" accept="image/*" hidden></label>
+<div class="foto" id="foto" hidden><img id="img" alt="La foto que has hecho"></div>
+<section class="card" id="carga" hidden><b id="estado">Leyendo…</b><div class="bar"><i id="pb"></i></div><p class="note">La primera vez se descargan unos 15 MB para leer en español.</p></section>
+<section id="res" hidden>
+ <div class="row"><button class="btn pri" id="todo">Escuchar todo</button><button class="btn" id="parar">Parar</button></div>
+ <label for="vel">Velocidad de la voz: <b id="velv">normal</b></label><input type="range" id="vel" min="0.6" max="1.2" step="0.1" value="0.9">
+ <label for="tam" style="display:block;margin-top:8px">Tamaño del texto</label><input type="range" id="tam" min="1" max="2" step="0.1" value="1.2">
+ <div class="card"><h2>Lo que pone, frase a frase · pulsa «Oír» en la que quieras</h2><div id="frases"></div></div>
+ <p class="note">Leído automáticamente: puede tener errores. Las partes en amarillo no se leen bien; si es importante (medicinas, citas, dinero), pregunta a tu familia.</p>
+</section>
+<p class="note" style="margin-top:24px">La cámara solo se abre cuando tú pulsas. La foto no se guarda ni se envía a ningún sitio. Lectura de texto con Tesseract (código abierto) en el dispositivo.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let worker,F=[],vel=0.9;
+async function lector(){if(worker)return worker;worker=await Tesseract.createWorker('spa',1,{logger:m=>{if(m.progress!=null){$('#pb').style.width=Math.round(m.progress*100)+'%';$('#estado').textContent=m.status==='recognizing text'?'Leyendo la foto…':'Preparando el lector…'}}});return worker}
+// Une las líneas en frases y marca las que el lector no ve claras (confianza baja o caracteres raros).
+function frases(data){const out=[];for(const l of (data.lines||[])){const t=l.text.replace(/\s+/g,' ').trim();if(!t)continue;
+ const raro=(t.match(/[^\p{L}\p{N}\s.,:;!?¡¿()'"€%/-]/gu)||[]).length/t.length;out.push({t,dud:l.confidence<60||raro>0.15})}
+ // junta líneas cortas seguidas que no terminan en punto
+ const j=[];for(const f of out){const u=j[j.length-1];if(u&&!/[.!?:]$/.test(u.t)&&u.t.length<40&&!u.dud&&!f.dud)u.t+=' '+f.t;else j.push({...f})}return j}
+function decir(t,i){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=vel;
+ const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));u.voice=v.find(x=>x.localService)||v[0]||null;
+ u.onstart=()=>marcar(i);u.onend=()=>marcar(-1);speechSynthesis.speak(u);return u}catch(e){}}
+function marcar(i){document.querySelectorAll('.fr').forEach((e,k)=>e.classList.toggle('on',k===i))}
+async function leer(file){if(!file)return;$('#img').src=URL.createObjectURL(file);$('#foto').hidden=false;$('#res').hidden=true;$('#carga').hidden=false;$('#pb').style.width='0';
+ try{const w=await lector();const r=await w.recognize(file);F=frases(r.data);window.__lectura=F;
+  $('#frases').innerHTML=F.length?F.map((f,i)=>`<div class="fr ${f.dud?'dud':''}"><p>${esc(f.t)}${f.dud?' <small>(no se lee bien)</small>':''}</p><button class="btn" data-i="${i}">Oír</button></div>`).join(''):'<p>No encuentro texto en esta foto. Prueba más cerca, con más luz y sin mover el móvil.</p>';
+  $('#carga').hidden=true;$('#res').hidden=false}catch(e){$('#estado').textContent='No he podido leer la foto: '+e.message;window.__error=String(e)}}
+$('#f').onchange=e=>leer(e.target.files[0]);$('#g').onchange=e=>leer(e.target.files[0]);
+$('#frases').onclick=e=>{const b=e.target.closest('[data-i]');if(b)decir(F[+b.dataset.i].t,+b.dataset.i)};
+$('#todo').onclick=()=>{let i=0;const sig=()=>{if(i>=F.length)return;const u=decir(F[i].t,i);const k=i;i++;if(u)u.onend=()=>{marcar(-1);if(k===i-1)sig()}};sig()};
+$('#parar').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}marcar(-1)};
+$('#vel').oninput=e=>{vel=+e.target.value;$('#velv').textContent=vel===0.9?'normal':vel<0.9?'más despacio':'más rápido'};
+$('#tam').oninput=e=>document.documentElement.style.setProperty('--t',e.target.value);
+}
+</script>
+</body></html>
