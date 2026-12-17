@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Prueba de voz a texto en el dispositivo</title>
+<style>
+body{font:17px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#fffdfc;color:#1d1719}
+h1{font-size:24px}button,input,select{font:inherit;min-height:46px}button{padding:8px 16px;border-radius:14px;border:1px solid #ddd;background:#f6f2f3;font-weight:700;cursor:pointer;margin:4px 4px 4px 0}
+.pri{background:#b23a6b;color:#fff;border:0}#log{font-size:14px;color:#555;white-space:pre-wrap}.fr{padding:8px;border-bottom:1px solid #eee}.fr small{color:#777}
+.box{border:1px solid #eee;border-radius:16px;padding:14px;margin:12px 0}
+</style></head><body>
+<h1>Prueba: voz a texto dentro del dispositivo</h1>
+<p>El audio <b>no sale de este dispositivo</b>. La primera vez se descarga el modelo de reconocimiento (Whisper, de código abierto) y queda guardado en el navegador.</p>
+<div class="box">
+ <label>Modelo: <select id="mod"><option value="onnx-community/whisper-base">Whisper base (rápido, ~80 MB)</option><option value="onnx-community/whisper-small">Whisper small (más preciso, ~250 MB)</option></select></label><br>
+ <label>Idioma: <select id="lang"><option value="spanish">Español</option><option value="french">Francés</option><option value="german">Alemán</option><option value="english">Inglés</option></select></label>
+</div>
+<div class="box">
+ <button class="pri" id="ej">Probar con el audio de ejemplo (francés)</button><br>
+ <input type="file" accept="audio/*" id="f"><br>
+ <button id="rec">Grabar con el micrófono</button>
+</div>
+<div id="out"></div>
+<p id="log"></p>
+<script type="module">
+const V='4.3.2';
+const log=t=>{document.getElementById('log').textContent+=t+'\n';console.log('[voz]',t)};
+let asr,cur;
+async function cargar(){
+ const m=document.getElementById('mod').value;if(asr&&cur===m)return asr;
+ const t0=performance.now();log('Cargando librería…');
+ const {pipeline,env}=await import(`https://cdn.jsdelivr.net/npm/@huggingface/transformers@${V}`);
+ env.allowLocalModels=false;
+ const gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null));
+ log(`Motor: ${gpu?'WebGPU (tarjeta gráfica)':'WASM (procesador)'} · descargando ${m}…`);
+ let last=0;
+ asr=await pipeline('automatic-speech-recognition',m,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',
+  progress_callback:p=>{if(p.status==='progress'&&p.progress-last>20){last=p.progress;log(`  ${p.file}: ${Math.round(p.progress)} %`)}if(p.status==='done')last=0}});
+ cur=m;log(`Modelo listo en ${((performance.now()-t0)/1000).toFixed(1)} s`);return asr}
+async function transcribir(src){
+ const out=document.getElementById('out');out.innerHTML='<p>Transcribiendo…</p>';
+ try{const a=await cargar();const t0=performance.now();
+  const r=await a(src,{language:document.getElementById('lang').value,task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
+  const s=((performance.now()-t0)/1000).toFixed(1);
+  out.innerHTML=`<div class="box"><b>Texto (${s} s)</b><p id="txt"></p><div id="frs"></div></div>`;
+  document.getElementById('txt').textContent=r.text;
+  document.getElementById('frs').innerHTML=(r.chunks||[]).map(c=>`<div class="fr"><small>${c.timestamp[0]?.toFixed(1)}–${c.timestamp[1]?.toFixed(1)} s</small><br>${c.text.replace(/[<>&]/g,'')}</div>`).join('');
+  log(`RESULTADO OK · ${s} s · ${r.chunks?.length||0} frases`);window.__resultado=r;
+ }catch(e){out.innerHTML='';log('ERROR: '+e.message);window.__error=String(e)}}
+document.getElementById('ej').onclick=()=>{document.getElementById('lang').value='french';transcribir('https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/main/french-audio.mp3')};
+document.getElementById('f').onchange=e=>{const f=e.target.files[0];if(f)transcribir(URL.createObjectURL(f))};
+let mr,parts=[];
+document.getElementById('rec').onclick=async e=>{const b=e.target;
+ if(mr&&mr.state==='recording'){mr.stop();b.textContent='Grabar con el micrófono';return}
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true});parts=[];mr=new MediaRecorder(s);
+  mr.ondataavailable=d=>parts.push(d.data);mr.onstop=()=>{s.getTracks().forEach(t=>t.stop());transcribir(URL.createObjectURL(new Blob(parts)))};
+  mr.start();b.textContent='Parar y transcribir'}catch(x){log('Micrófono no disponible: '+x.message)}};
+</script>
+</body></html>
