@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#b23a6b">
+<title>Entender un audio</title>
+<style>
+:root{color-scheme:light dark;--acc:light-dark(#b23a6b,#f08ab4);--acc-ink:light-dark(#fff,#1a1016);--soft:light-dark(#f6f2f3,#1e1b20);--bg:light-dark(#fffdfc,#141215);--ink:light-dark(#1d1719,#f3eef1);--mute:light-dark(#6c6166,#a99fa6);--line:light-dark(#e8e1e4,#2e2a31);--warn:light-dark(#8a5a00,#f0c060);--warn-soft:light-dark(#fff3d6,#3a2e10);--ai:light-dark(#4b5bd6,#a9b4ff);--ai-soft:light-dark(#eef0ff,#22253f)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:620px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 40px}
+h1{font-size:26px;margin:4px 0 4px}.sub{color:var(--mute);margin:0 0 14px}
+button,input,select{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 16px;border-radius:16px;border:1px solid var(--line);background:var(--soft);font-weight:700;cursor:pointer}
+.pri{background:var(--acc);color:var(--acc-ink);border-color:transparent}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pick{display:flex;width:100%;min-height:64px;font-size:1.05em}
+.card{border:1px solid var(--line);border-radius:20px;padding:14px;margin:12px 0}
+.card h2{font-size:.8em;color:var(--mute);margin:0 0 8px;text-transform:none}
+.orig{border-width:2px}
+.ia{background:var(--ai-soft);border-color:transparent}.ia h2{color:var(--ai)}
+.ph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:10px;border-radius:14px}
+.ph+.ph{border-top:1px solid var(--line)}
+.ph.on{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.ph.dud p{background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:0 4px}
+.ph p{margin:0}
+.face{display:grid;place-items:center;background:linear-gradient(160deg,#f7c6d9,#f3e1c9);border-radius:22px;padding:8px;margin-bottom:10px}
+.face svg{width:min(170px,50%);height:auto}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+label.sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+label.sw input{width:24px;height:24px;accent-color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.bar{height:8px;background:var(--soft);border-radius:9px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+.note{font-size:.8em;color:var(--mute)}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Entender un audio</h1>
+<p class="sub">Todo se hace en este dispositivo. El audio no se envía a ningún sitio.</p>
+
+<label class="btn pri pick">Elegir un audio<input type="file" id="f" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav" hidden></label>
+
+<section id="carga" class="card" hidden><b id="estado">Preparando…</b><div class="bar"><i id="pb"></i></div><p class="note" id="nota">La primera vez se descarga el reconocedor de voz (unos 250 MB). Mejor con wifi. Después ya queda guardado.</p></section>
+
+<section id="res" hidden>
+ <div class="card orig">
+  <h2>Mensaje original</h2>
+  <div class="face"><svg viewBox="40 40 120 150" role="img" aria-label="Rostro que vocaliza el mensaje"><ellipse cx="100" cy="110" rx="56" ry="66" fill="#f0c4a4"/><path d="M44 100c0-60 112-60 112 0-10-30-100-30-112 0z" fill="#5a3324"/><ellipse cx="80" cy="104" rx="5" ry="6" fill="#2b1b14"/><ellipse cx="120" cy="104" rx="5" ry="6" fill="#2b1b14"/><path d="M96 112 Q100 128 104 126" stroke="#c98d70" stroke-width="2.5" fill="none"/><path id="boca" d="M78 150 Q100 152 122 150 Q100 154 78 150Z" fill="#9b3b4a" stroke="#7a2a37" stroke-width="2"/></svg></div>
+  <audio id="au" controls style="width:100%"></audio>
+  <div class="row" style="margin-top:8px"><button class="btn pri" id="todo">Escuchar todo</button><button class="btn" id="parar">Parar</button></div>
+  <div style="margin-top:10px"><label for="vel">Velocidad: <b id="velv">normal</b></label><input type="range" id="vel" min="0.5" max="1.25" step="0.05" value="1"></div>
+  <label class="sw"><span>Voz más clara</span><input type="checkbox" id="clara"></label>
+  <label class="sw"><span>Menos ruido de fondo</span><input type="checkbox" id="ruido"></label>
+ </div>
+ <div class="card"><h2>Frase a frase · pulsa «Otra vez» en la que no entiendas</h2><div id="frases"></div></div>
+ <div class="card ia"><h2>Texto completo · escrito por inteligencia artificial, puede tener errores</h2><p id="txt" style="margin:0"></p></div>
+ <p class="note" id="info"></p>
+</section>
+<p class="note" style="margin-top:24px">Prototipo del proyecto. Reconocimiento de voz Whisper (código abierto) funcionando en el dispositivo. Si algo no se entiende bien, la app lo marca en amarillo; ante la duda, pregunta a tu familia.</p>
+</main>
+<script type="module">
+const V='4.3.2',MODELO='onnx-community/whisper-small';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// ---- frases (misma lógica que apps/compartido/transcripcion.ts) ----
+const DUDA=/\[(?:[^\]]*)\]|\((?:música|music|inaudible|risas|ruido)[^)]*\)|\.{3}|…/i;
+const esDudosa=t=>{t=t.trim();if(!t||DUDA.test(t))return true;const p=t.toLowerCase().split(/\s+/);return p.length>=6&&new Set(p).size<=2};
+function frases(trozos,total){const out=[];trozos.forEach((t,i)=>{const ini=t.timestamp[0]??(out.at(-1)?.fin??0);const fin=t.timestamp[1]??trozos[i+1]?.timestamp[0]??total??ini;
+ const ps=(t.text.trim().match(/[^.!?]*[.!?]+|[^.!?]+$/g)||[]).map(p=>p.trim()).filter(Boolean);const n=ps.reduce((a,p)=>a+p.length,0)||1;let c=ini;
+ for(const p of ps){const d=(fin-ini)*p.length/n;out.push({inicio:c,fin:c+d,texto:p,dudosa:esDudosa(p)});c+=d}});return out}
+// ---- boca (visemas) ----
+const B={X:'M78 150 Q100 152 122 150 Q100 154 78 150Z',M:'M76 150 Q100 149 124 150 Q100 151 76 150Z',A:'M80 142 Q100 136 120 142 Q100 180 80 142Z',E:'M72 146 Q100 140 128 146 Q100 162 72 146Z',I:'M74 147 Q100 143 126 147 Q100 156 74 147Z',O:'M86 140 Q100 132 114 140 Q120 160 100 166 Q80 160 86 140Z',U:'M92 144 Q100 139 108 144 Q110 156 100 158 Q90 156 92 144Z',F:'M78 148 Q100 144 122 148 Q100 158 78 148Z',C:'M80 146 Q100 142 120 146 Q100 160 80 146Z'};
+const vis=c=>{c=c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');return c==='a'?'A':c==='e'?'E':'iy'.includes(c)?'I':c==='o'?'O':c==='u'?'U':'mbp'.includes(c)?'M':'fv'.includes(c)?'F':/[a-zñ0-9]/.test(c)?'C':'X'};
+const au=$('#au');let F=[],fin=null;
+function bocaEn(t){const f=F.find(x=>t>=x.inicio&&t<x.fin);if(!f){$('#boca').setAttribute('d',B.X);return}
+ const ch=[...f.texto],k=Math.min(ch.length-1,Math.floor((t-f.inicio)/(f.fin-f.inicio)*ch.length));$('#boca').setAttribute('d',B[vis(ch[k])]);
+ document.querySelectorAll('.ph').forEach((e,i)=>e.classList.toggle('on',F[i]===f))}
+function tick(){bocaEn(au.currentTime);if(fin!==null&&au.currentTime>=fin){au.pause();fin=null}if(!au.paused)requestAnimationFrame(tick);else $('#boca').setAttribute('d',B.X)}
+au.addEventListener('play',()=>requestAnimationFrame(tick));
+function tocar(desde,hasta){au.currentTime=desde;fin=hasta;au.play()}
+// ---- sonido ----
+let ac,src;
+function filtros(){try{ac=ac||new AudioContext();src=src||ac.createMediaElementSource(au)}catch(e){return}
+ src.disconnect();let n=src;const add=x=>{n.connect(x);n=x};
+ if($('#ruido').checked){const h=ac.createBiquadFilter();h.type='highpass';h.frequency.value=120;add(h);const l=ac.createBiquadFilter();l.type='lowpass';l.frequency.value=6500;add(l)}
+ if($('#clara').checked){const p=ac.createBiquadFilter();p.type='peaking';p.frequency.value=2500;p.Q.value=1;p.gain.value=6;add(p);const c=ac.createDynamicsCompressor();c.threshold.value=-30;c.ratio.value=4;add(c)}
+ n.connect(ac.destination);if(ac.state==='suspended')ac.resume()}
+$('#clara').onchange=filtros;$('#ruido').onchange=filtros;
+$('#vel').oninput=e=>{au.preservesPitch=true;au.playbackRate=+e.target.value;const v=+e.target.value;$('#velv').textContent=v===1?'normal':v<1?'más despacio':'más rápido'};
+$('#todo').onclick=()=>tocar(0,null);$('#parar').onclick=()=>{au.pause();fin=null};
+// ---- reconocimiento ----
+let asr;
+async function cargar(){if(asr)return asr;const {pipeline,env}=await import(`https://cdn.jsdelivr.net/npm/@huggingface/transformers@${V}`);env.allowLocalModels=false;
+ const gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null));const tam={};
+ asr=await pipeline('automatic-speech-recognition',MODELO,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',
+  progress_callback:p=>{if(p.status==='progress'&&p.total){tam[p.file]=[p.loaded,p.total];const L=Object.values(tam).reduce((a,[l])=>a+l,0),T=Object.values(tam).reduce((a,[,t])=>a+t,0);$('#pb').style.width=(L/T*100).toFixed(0)+'%';$('#estado').textContent=`Descargando el reconocedor… ${(L/1e6).toFixed(0)} de ${(T/1e6).toFixed(0)} MB`}}});
+ asr.motor=gpu?'tarjeta gráfica':'procesador';return asr}
+async function decodificar(file){const buf=await file.arrayBuffer();const ctx=new AudioContext();const a=await ctx.decodeAudioData(buf);ctx.close();
+ const off=new OfflineAudioContext(1,Math.ceil(a.duration*16000),16000);const s=off.createBufferSource();s.buffer=a;s.connect(off.destination);s.start();const r=await off.startRendering();return [r.getChannelData(0),a.duration]}
+$('#f').onchange=async e=>{const file=e.target.files[0];if(!file)return;
+ au.src=URL.createObjectURL(file);au.preservesPitch=true;$('#res').hidden=true;$('#carga').hidden=false;$('#pb').style.width='0';$('#estado').textContent='Preparando…';
+ try{const [pcm,dur]=await decodificar(file);const a=await cargar();$('#estado').textContent='Escuchando el audio…';$('#pb').style.width='100%';$('#nota').hidden=true;
+  const t0=performance.now();const r=await a(pcm,{language:'spanish',task:'transcribe',return_timestamps:true,chunk_length_s:30,stride_length_s:5});
+  F=frases(r.chunks||[],dur);
+  $('#frases').innerHTML=F.map((f,i)=>`<div class="ph ${f.dudosa?'dud':''}"><p>${esc(f.texto)}${f.dudosa?' <small>(no se entiende bien)</small>':''}</p><button class="btn" data-i="${i}" aria-label="Otra vez: ${esc(f.texto)}">Otra vez</button></div>`).join('')||'<p>No se ha reconocido voz en este audio.</p>';
+  $('#txt').textContent=r.text.trim();$('#info').textContent=`Reconocido en ${((performance.now()-t0)/1000).toFixed(1)} s con el ${a.motor} de este dispositivo.`;
+  $('#carga').hidden=true;$('#res').hidden=false;window.__frases=F;
+ }catch(x){$('#estado').textContent='No se ha podido entender el audio: '+x.message;window.__error=String(x)}};
+$('#frases').onclick=e=>{const b=e.target.closest('[data-i]');if(b){const f=F[+b.dataset.i];tocar(Math.max(0,f.inicio-0.15),f.fin+0.15)}};
+</script>
+</body></html>
