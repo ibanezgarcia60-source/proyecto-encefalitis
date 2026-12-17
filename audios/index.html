@@ -38,7 +38,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 
 <label class="btn pri pick">Elegir un audio<input type="file" id="f" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav" hidden></label>
 
-<section id="carga" class="card" hidden><b id="estado">Preparando…</b><div class="bar"><i id="pb"></i></div><p class="note" id="nota">La primera vez se descarga el reconocedor de voz (unos 250 MB). Mejor con wifi. Después ya queda guardado.</p></section>
+<section id="carga" class="card" hidden><b id="estado">Preparando…</b><div class="bar"><i id="pb"></i></div><p class="note" id="nota">La primera vez se descarga el reconocedor de voz (entre 250 y 600 MB según el dispositivo). Mejor con wifi. Después ya queda guardado.</p></section>
 
 <section id="res" hidden>
  <div class="card orig">
@@ -89,8 +89,8 @@ $('#todo').onclick=()=>tocar(0,null);$('#parar').onclick=()=>{au.pause();fin=nul
 // ---- reconocimiento ----
 let asr;
 async function cargar(){if(asr)return asr;const {pipeline,env}=await import(`https://cdn.jsdelivr.net/npm/@huggingface/transformers@${V}`);env.allowLocalModels=false;
- const gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null));const tam={};
- asr=await pipeline('automatic-speech-recognition',MODELO,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:'fp32',decoder_model_merged:'q4'}:'q8',
+ const ad=navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null);const gpu=!!ad;const f16=!!ad?.features?.has('shader-f16');const tam={};
+ asr=await pipeline('automatic-speech-recognition',MODELO,{device:gpu?'webgpu':'wasm',dtype:gpu?{encoder_model:f16?'fp16':'fp32',decoder_model_merged:'q4'}:'q8',
   progress_callback:p=>{if(p.status==='progress'&&p.total){tam[p.file]=[p.loaded,p.total];const L=Object.values(tam).reduce((a,[l])=>a+l,0),T=Object.values(tam).reduce((a,[,t])=>a+t,0);$('#pb').style.width=(L/T*100).toFixed(0)+'%';$('#estado').textContent=`Descargando el reconocedor… ${(L/1e6).toFixed(0)} de ${(T/1e6).toFixed(0)} MB`}}});
  asr.motor=gpu?'la tarjeta gráfica':'el procesador';return asr}
 async function decodificar(file){const buf=await file.arrayBuffer();const ctx=new AudioContext();const a=await ctx.decodeAudioData(buf);ctx.close();
