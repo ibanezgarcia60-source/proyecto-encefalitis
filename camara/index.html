@@ -51,16 +51,16 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 let worker,F=[],vel=0.9;
 async function lector(){if(worker)return worker;worker=await Tesseract.createWorker('spa',1,{logger:m=>{if(m.progress!=null){$('#pb').style.width=Math.round(m.progress*100)+'%';$('#estado').textContent=m.status==='recognizing text'?'Leyendo la foto…':'Preparando el lector…'}}});return worker}
 // Une las líneas en frases y marca las que el lector no ve claras (confianza baja o caracteres raros).
-function frases(data){const out=[];for(const l of (data.lines||[])){const t=l.text.replace(/\s+/g,' ').trim();if(!t)continue;
+function frases(data){const out=[];const L=(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>p.lines||[]));for(const l of L){const t=l.text.replace(/\s+/g,' ').trim();if(!t)continue;
  const raro=(t.match(/[^\p{L}\p{N}\s.,:;!?¡¿()'"€%/-]/gu)||[]).length/t.length;out.push({t,dud:l.confidence<60||raro>0.15})}
- // junta líneas cortas seguidas que no terminan en punto
- const j=[];for(const f of out){const u=j[j.length-1];if(u&&!/[.!?:]$/.test(u.t)&&u.t.length<40&&!u.dud&&!f.dud)u.t+=' '+f.t;else j.push({...f})}return j}
+ // junta una línea con la siguiente solo si la frase sigue (la siguiente empieza en minúscula), como en un párrafo
+ const j=[];for(const f of out){const u=j[j.length-1];if(u&&!/[.!?:]$/.test(u.t)&&/^[a-zñáéíóúü]/.test(f.t)&&!u.dud&&!f.dud)u.t+=' '+f.t;else j.push({...f})}return j}
 function decir(t,i){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='es-ES';u.rate=vel;
  const v=speechSynthesis.getVoices().filter(v=>v.lang.startsWith('es'));u.voice=v.find(x=>x.localService)||v[0]||null;
  u.onstart=()=>marcar(i);u.onend=()=>marcar(-1);speechSynthesis.speak(u);return u}catch(e){}}
 function marcar(i){document.querySelectorAll('.fr').forEach((e,k)=>e.classList.toggle('on',k===i))}
 async function leer(file){if(!file)return;$('#img').src=URL.createObjectURL(file);$('#foto').hidden=false;$('#res').hidden=true;$('#carga').hidden=false;$('#pb').style.width='0';
- try{const w=await lector();const r=await w.recognize(file);F=frases(r.data);window.__lectura=F;
+ try{const w=await lector();const r=await w.recognize(file,{},{text:true,blocks:true});F=frases(r.data);window.__lectura=F;
   $('#frases').innerHTML=F.length?F.map((f,i)=>`<div class="fr ${f.dud?'dud':''}"><p>${esc(f.t)}${f.dud?' <small>(no se lee bien)</small>':''}</p><button class="btn" data-i="${i}">Oír</button></div>`).join(''):'<p>No encuentro texto en esta foto. Prueba más cerca, con más luz y sin mover el móvil.</p>';
   $('#carga').hidden=true;$('#res').hidden=false}catch(e){$('#estado').textContent='No he podido leer la foto: '+e.message;window.__error=String(e)}}
 $('#f').onchange=e=>leer(e.target.files[0]);$('#g').onchange=e=>leer(e.target.files[0]);
