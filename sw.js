@@ -2,7 +2,7 @@
 // Solo guarda EL PROGRAMA de las aplicaciones (sus páginas), nunca datos personales:
 // las peticiones a Supabase y a otros sitios no pasan por aquí.
 // Estrategia: primero la red (siempre la versión más nueva); si no hay conexión, la última copia guardada.
-const CACHE = 'apps-v2';
+const CACHE = 'apps-v3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k.startsWith('apps-') && k !== CACHE) await caches.delete(k);
@@ -10,6 +10,21 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener('fetch', (e) => {
   const r = e.request;
+  // «Compartir» un audio (WhatsApp…) con «Mi app»: se guarda solo en este móvil y se abre «Entender un audio».
+  if (r.method === 'POST' && new URL(r.url).pathname === new URL('compartir', self.registration.scope).pathname) {
+    e.respondWith((async () => {
+      try {
+        const datos = await r.formData();
+        const f = datos.get('audio');
+        if (f && typeof f !== 'string' && f.size <= 50 * 1024 * 1024) {
+          const c = await caches.open('compartido-app');
+          await c.put('audio-compartido', new Response(f, { headers: { 'Content-Type': f.type || 'audio/ogg', 'X-Nombre': encodeURIComponent((f.name || 'audio').slice(0, 120)) } }));
+        }
+      } catch { /* si falla, se abre la app sin audio */ }
+      return Response.redirect(new URL('./?compartido=audio', self.registration.scope).href, 303);
+    })());
+    return;
+  }
   if (r.method !== 'GET') return;
   const url = new URL(r.url);
   if (url.origin !== self.location.origin) return;           // nada de terceros ni de la base de datos
